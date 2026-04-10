@@ -13,8 +13,8 @@ from extensions import scheduler
 load_dotenv()
 
 app = Flask(__name__)
-# Enable CORS for frontend requests running on typical dev ports like localhost:5173
-CORS(app, supports_credentials=True)
+# Enable CORS for the Vercel frontend and local development
+CORS(app, supports_credentials=True, origins=["https://intern-ai-agent.vercel.app", "http://localhost:5173"])
 
 if not scheduler.running:
     scheduler.init_app(app)
@@ -213,11 +213,14 @@ def preview_email_api():
     resume['year'] = year
     resume['name'] = full_name or resume.get('name')
 
-    content = generate_email_content(resume, company, dates, duration, gemini_key)
-    if content.startswith("Error"):
-        return jsonify({'success': False, 'error': content}), 500
-        
-    return jsonify({'success': True, 'content': content})
+    try:
+        content = generate_email_content(resume, company, dates, duration, gemini_key)
+        if content.startswith("Error"):
+            return jsonify({'success': False, 'error': content}), 500
+        return jsonify({'success': True, 'content': content})
+    except Exception as e:
+        print(f"Internal Error in preview_email: {e}")
+        return jsonify({'success': False, 'error': f"Internal Server Error: {str(e)}"}), 500
 
 
 @app.route('/api/email_history', methods=['GET'])

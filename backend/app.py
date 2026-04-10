@@ -8,17 +8,12 @@ from scraper import run_scraper_task
 from resume_parser import parse_resume_pdf
 from ai_generator import generate_email_content
 from email_sender import schedule_emails
-from extensions import scheduler
 
 load_dotenv()
 
 app = Flask(__name__)
 # Enable CORS for the Vercel frontend and local development
 CORS(app, supports_credentials=True, origins=["https://intern-ai-agent.vercel.app", "http://localhost:5173"])
-
-if not scheduler.running:
-    scheduler.init_app(app)
-    scheduler.start()
 
 def verify_token(req):
     auth_header = req.headers.get("Authorization")

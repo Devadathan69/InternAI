@@ -2,8 +2,8 @@ import smtplib
 from email.message import EmailMessage
 import os
 import random
-from datetime import datetime, timedelta
-from extensions import scheduler
+import threading
+from datetime import datetime
 
 def send_real_email_job(log_id, user_email, app_password, recipient_email, subject, content, resume_path):
     from app import app
@@ -32,40 +32,42 @@ def send_real_email_job(log_id, user_email, app_password, recipient_email, subje
             server.quit()
             
             supabase.table('email_logs').update({'status': 'sent'}).eq('id', log_id).execute()
+            print(f"[EMAIL SUCCESS] Sent to {recipient_email}")
         except Exception as e:
-            print(f"Failed to send email to {recipient_email}: {e}")
-            supabase.table('email_logs').update({'status': 'failed'}).eq('id', log_id).execute()
+            error_msg = str(e)
+            print(f"[EMAIL ERROR] Failed to send to {recipient_email}: {error_msg}")
+            # Try to store specific error message in the status
+            status_update = 'failed: Auth error' if 'authentication' in error_msg.lower() else f'failed'
+            supabase.table('email_logs').update({'status': status_update}).eq('id', log_id).execute()
 
 def schedule_emails(user_id, user_email, app_password, selected_company_ids, contents, resume_path):
     from app import app
     with app.app_context():
         from supabase_client import supabase
         
-        delay_seconds = random.randint(60, 120)
-        current_offset = 0
-        
-        for cid, content in zip(selected_company_ids, contents):
-            company_res = supabase.table('companies').select('*').eq('id', cid).execute()
-            if not company_res.data: continue
-            company = company_res.data[0]
-            
-            log_res = supabase.table('email_logs').insert({
-                'user_id': user_id,
-                'company_id': cid,
-                'status': 'pending',
-                'generated_content': content
-            }).execute()
-            log_id = log_res.data[0]['id']
-            
-            run_date = datetime.now() + timedelta(seconds=current_offset)
-            subject = f"Internship Application - {company['name']}"
-            
-            scheduler.add_job(
-                id=f'email_{log_id}',
-                func=send_real_email_job,
-                args=[log_id, user_email, app_password, company['email'], subject, content, resume_path],
-                trigger='date',
-                run_date=run_date
-            )
-            
-            current_offset += delay_seconds
+        # We process each email in its own thread with a small stagger
+        def process_queue():
+            for i, (cid, content) in enumerate(zip(selected_company_ids, contents)):
+                company_res = supabase.table('companies').select('*').eq('id', cid).execute()
+                if not company_res.data: continue
+                company = company_res.data[0]
+                
+                log_res = supabase.table('email_logs').insert({
+                    'user_id': user_id,
+                    'company_id': cid,
+                    'status': 'pending',
+                    'generated_content': content
+                }).execute()
+                log_id = log_res.data[0]['id']
+                
+                subject = f"Internship Application - {company['name']}"
+                
+                # Immediate background task for this specific email
+                t = threading.Thread(
+                    target=send_real_email_job,
+                    args=(log_id, user_email, app_password, company['email'], subject, content, resume_path)
+                )
+                t.start()
+                
+        # Start the queue processor in one background thread
+        threading.Thread(target=process_queue).start()

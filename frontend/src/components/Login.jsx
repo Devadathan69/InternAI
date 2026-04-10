@@ -4,21 +4,14 @@ import { supabase } from '../supabaseClient'
 export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [isSignUp, setIsSignUp] = useState(false)
   const [loading, setLoading] = useState(false)
 
   const handleAuth = async (e) => {
     e.preventDefault()
     setLoading(true)
     try {
-      if (isSignUp) {
-        const { error } = await supabase.auth.signUp({ email, password })
-        if (error) alert(error.message)
-        else alert('Account created! Depending on settings, check email to confirm or just log in.')
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password })
-        if (error) alert(error.message)
-      }
+      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      if (error) alert(error.message)
     } catch (error) {
       alert(error.error_description || error.message)
     } finally {
@@ -28,7 +21,7 @@ export default function Login() {
 
   return (
     <div style={{ maxWidth: '400px', margin: '5rem auto', textAlign: 'center' }} className="glass-card">
-      <h2 style={{ marginBottom: '2rem' }}>{isSignUp ? 'Create Account' : 'Welcome Back'}</h2>
+      <h2 style={{ marginBottom: '2rem' }}>Welcome Back</h2>
       <form onSubmit={handleAuth} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         <input
           type="email"
@@ -47,11 +40,11 @@ export default function Login() {
           style={{ padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border)', background: 'rgba(0,0,0,0.2)', color: 'white' }}
         />
         <button className="btn" disabled={loading} style={{ background: 'var(--primary)', color: 'white', padding: '0.75rem', borderRadius: '8px', border: 'none', cursor: 'pointer' }}>
-          {loading ? 'Processing...' : (isSignUp ? 'Sign Up' : 'Log In')}
+          {loading ? 'Logging in...' : 'Log In'}
         </button>
       </form>
-      <p style={{ marginTop: '1rem', cursor: 'pointer', color: 'var(--text-muted)' }} onClick={() => setIsSignUp(!isSignUp)}>
-        {isSignUp ? 'Already have an account? Log In' : 'Need an account? Sign Up'}
+      <p style={{ marginTop: '1.5rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+        Authorized Personnel Only
       </p>
     </div>
   )

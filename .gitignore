@@ -1,0 +1,17 @@
+# Node
+node_modules/
+dist/
+.env.local
+.env.production
+.vercel
+
+# Python
+venv/
+__pycache__/
+*.pyc
+.env
+uploads/
+
+# OS
+.DS_Store
+Thumbs.db

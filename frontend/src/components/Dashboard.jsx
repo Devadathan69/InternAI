@@ -322,7 +322,18 @@ export default function Dashboard({ session }) {
                   <tr key={log.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                     <td style={{ padding: '1rem 0' }}>{log.companies?.name || 'Unknown'}</td>
                     <td>
-                      <span style={{ padding: '0.2rem 0.6rem', borderRadius: '4px', fontSize: '0.8rem', background: log.status === 'sent' ? 'rgba(16, 185, 129, 0.2)' : (log.status === 'failed' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(245, 158, 11, 0.2)'), color: log.status === 'sent' ? '#6ee7b7' : (log.status === 'failed' ? '#fca5a5' : '#fcd34d') }}>
+                      <span style={{ 
+                        padding: '0.2rem 0.6rem', 
+                        borderRadius: '4px', 
+                        fontSize: '0.8rem', 
+                        background: log.status.startsWith('sent') ? 'rgba(16, 185, 129, 0.2)' : (log.status.startsWith('failed') ? 'rgba(239, 68, 68, 0.2)' : 'rgba(245, 158, 11, 0.2)'), 
+                        color: log.status.startsWith('sent') ? '#6ee7b7' : (log.status.startsWith('failed') ? '#fca5a5' : '#fcd34d'),
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        display: 'inline-block',
+                        maxWidth: '200px'
+                      }} title={log.status}>
                         {log.status}
                       </span>
                     </td>

@@ -26,7 +26,9 @@ def send_real_email_job(log_id, user_email, app_password, recipient_email, subje
                     pdf_name = os.path.basename(resume_path)
                 msg.add_attachment(pdf_data, maintype='application', subtype='pdf', filename=pdf_name)
                 
-            server = smtplib.SMTP_SSL('smtp.gmail.com', 465)
+            # Switching to 587 + STARTTLS for better cloud compatibility
+            server = smtplib.SMTP('smtp.gmail.com', 587)
+            server.starttls()
             server.login(user_email, app_password)
             server.send_message(msg)
             server.quit()
@@ -36,8 +38,8 @@ def send_real_email_job(log_id, user_email, app_password, recipient_email, subje
         except Exception as e:
             error_msg = str(e)
             print(f"[EMAIL ERROR] Failed to send to {recipient_email}: {error_msg}")
-            # Try to store specific error message in the status
-            status_update = 'failed: Auth error' if 'authentication' in error_msg.lower() else f'failed'
+            # Save the full error message in the status column
+            status_update = f'failed: {error_msg}'[:200] 
             supabase.table('email_logs').update({'status': status_update}).eq('id', log_id).execute()
 
 def schedule_emails(user_id, user_email, app_password, selected_company_ids, contents, resume_path):

@@ -15,6 +15,13 @@ uploads/
 backend/uploads/
 backend/__pycache__/
 
+# Scraper temp files
+backend/no_email_companies.txt
+backend/cleanup_companies.py
+backend/rescrape_missing.py
+backend/create_admin.py
+company mail.txt
+
 # OS
 .DS_Store
 Thumbs.db

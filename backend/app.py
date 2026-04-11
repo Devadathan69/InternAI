@@ -15,6 +15,10 @@ app = Flask(__name__)
 # Enable CORS for the Vercel frontend and local development
 CORS(app, supports_credentials=True, origins=["https://intern-ai-agent.vercel.app", "http://localhost:5173"])
 
+@app.route('/api/health', methods=['GET'])
+def health_check():
+    return jsonify({"status": "ok", "message": "Server is awake"}), 200
+
 def verify_token(req):
     auth_header = req.headers.get("Authorization")
     if not auth_header or not auth_header.startswith("Bearer "):

@@ -21,8 +21,7 @@ export default function Dashboard({ session }) {
   const [college, setCollege] = useState(localStorage.getItem('college') || 'Mar Athanasius College of Engineering Kothamangalam')
   const [branch, setBranch] = useState(localStorage.getItem('branch') || 'B.Tech Computer Science and Engineering')
   const [year, setYear] = useState(localStorage.getItem('year') || 'Second Year')
-  const [senderEmail, setSenderEmail] = useState(localStorage.getItem('senderEmail') || '')
-  const [senderPassword, setSenderPassword] = useState(localStorage.getItem('senderPassword') || '')
+  const [bridgeUrl, setBridgeUrl] = useState(localStorage.getItem('bridgeUrl') || '')
   
   const [history, setHistory] = useState([])
   const [showHistoryModal, setShowHistoryModal] = useState(false)
@@ -39,9 +38,8 @@ export default function Dashboard({ session }) {
     localStorage.setItem('college', college)
     localStorage.setItem('branch', branch)
     localStorage.setItem('year', year)
-    localStorage.setItem('senderEmail', senderEmail)
-    localStorage.setItem('senderPassword', senderPassword)
-  }, [geminiKey, session, fullName, college, branch, year, senderEmail, senderPassword])
+    localStorage.setItem('bridgeUrl', bridgeUrl)
+  }, [geminiKey, session, fullName, college, branch, year, bridgeUrl])
 
   const headers = {
     'Authorization': `Bearer ${session?.access_token}`
@@ -158,8 +156,8 @@ export default function Dashboard({ session }) {
   }
 
   const handleSend = async () => {
-    if (!senderEmail || !senderPassword || !geminiKey) {
-      alert("Missing Email, Password, or Gemini Key")
+    if (!bridgeUrl || !geminiKey) {
+      alert("Missing Google Bridge URL or Gemini Key")
       return
     }
     setLoading(true)
@@ -172,8 +170,7 @@ export default function Dashboard({ session }) {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          sender_email: senderEmail,
-          sender_password: senderPassword,
+          bridge_url: bridgeUrl,
           company_ids: selectedCompanies,
           duration: duration,
           dates: dates,
@@ -232,9 +229,11 @@ export default function Dashboard({ session }) {
             <option value="B.Tech Computer Science and Engineering (Data Science)" style={{ background: '#111' }}>B.Tech Computer Science and Engineering (Data Science)</option>
           </select>
 
-          <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Gmail Settings</label>
-          <input type="email" placeholder="Gmail" value={senderEmail} onChange={e => setSenderEmail(e.target.value)} style={{ padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border)', background: 'rgba(0,0,0,0.2)', color: 'white', marginBottom: '0.5rem' }} />
-          <input type="password" placeholder="App Password" value={senderPassword} onChange={e => setSenderPassword(e.target.value)} style={{ padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border)', background: 'rgba(0,0,0,0.2)', color: 'white' }} />
+          <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between' }}>
+            Google Bridge URL 
+            <a href="https://github.com/Devadathan69/InternAI/blob/main/backend/bridge_setup.md" target="_blank" style={{ color: 'var(--primary)', textDecoration: 'none' }}>Setup Guide</a>
+          </label>
+          <input type="text" placeholder="https://script.google.com/macros/s/..." value={bridgeUrl} onChange={e => setBridgeUrl(e.target.value)} style={{ padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border)', background: 'rgba(0,0,0,0.2)', color: 'white' }} />
 
           <h3 style={{ marginTop: '1rem' }}>Upload Resume</h3>
           <form onSubmit={handleUpload}>
@@ -278,7 +277,7 @@ export default function Dashboard({ session }) {
         <div className="modal" style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(5px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}>
           <div className="glass-card modal-content" style={{ width: '450px', maxWidth: '100%', background: 'var(--bg-dark)', padding: '2rem', borderRadius: '16px', border: '1px solid var(--primary)' }}>
             <h2>Confirm Submission</h2>
-            <p style={{ margin: '1rem 0', color: 'var(--text-muted)' }}>Ready to send applications to the selected companies using your Gmail credentials?</p>
+            <p style={{ margin: '1rem 0', color: 'var(--text-muted)' }}>Ready to send applications to the selected companies using your Google Script Bridge?</p>
             <div style={{ display: 'flex', gap: '1rem' }}>
               <button className="btn" onClick={handleSend} disabled={loading} style={{ flex: 1, background: 'var(--primary)', color: 'white', padding: '0.75rem', borderRadius: '8px', border: 'none', cursor: 'pointer' }}>Submit Now</button>
               <button className="btn btn-outline" onClick={() => setShowModal(false)} style={{ flex: 1, background: 'transparent', border: '1px solid var(--text-muted)', color: 'var(--text-main)', padding: '0.75rem', borderRadius: '8px', cursor: 'pointer' }}>Wait</button>

@@ -7,7 +7,6 @@ def generate_email_content(resume, company, dates, duration, api_key):
     try:
         genai.configure(api_key=api_key)
         # Using gemini-1.5-flash which is the stable available standard.
-        # (Correcting the 2.5-flash typo to 1.5-flash for deployment stability)
         model = genai.GenerativeModel('gemini-2.5-flash')
         
         # Academic details from metadata

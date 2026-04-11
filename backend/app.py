@@ -116,8 +116,7 @@ def queue_emails_api():
     if err: return jsonify({"error": err}), 401
     
     data = request.json
-    sender_email = data.get('sender_email')
-    sender_password = data.get('sender_password')
+    bridge_url = data.get('bridge_url')
     
     company_ids = data.get('company_ids', [])
     duration = data.get('duration')
@@ -130,8 +129,8 @@ def queue_emails_api():
     branch = data.get('branch')
     year = data.get('year_of_study')
     
-    if not sender_email or not sender_password or not company_ids or not gemini_key:
-        return jsonify({'success': False, 'error': 'Missing required fields or Gemini Key'}), 400
+    if not bridge_url or not company_ids or not gemini_key:
+        return jsonify({'success': False, 'error': 'Missing Bridge URL, Gemni Key or Companies'}), 400
         
     # Get user's latest resume
     resumes = supabase.table('resumes').select('*').eq('user_id', user.id).order('id', desc=True).limit(1).execute()
@@ -148,17 +147,25 @@ def queue_emails_api():
     resume['year'] = year
     resume['name'] = full_name or resume.get('name')
 
-    for cid in company_ids:
+    import time
+    print(f"[SERVICE] Generating emails for {len(company_ids)} companies...")
+    for i, cid in enumerate(company_ids):
         company_res = supabase.table('companies').select('*').eq('id', cid).execute()
         company = company_res.data[0] if company_res.data else None
+        
         if company and company.get('email'):
+            print(f"[SERVICE] ({i+1}/{len(company_ids)}) Generating for {company['name']}...")
             # Generate email
             content = generate_email_content(resume, company, dates, duration, gemini_key)
             if not content.startswith("Error"):
                 generated_contents.append(content)
                 valid_company_ids.append(cid)
             else:
-                print(f"AI Generation failed for company {cid}: {content}")
+                print(f"[SERVICE] AI Failed for {company['name']}: {content}")
+            
+            # Rate limit protection (stagger generation)
+            if i < len(company_ids) - 1:
+                time.sleep(1.5)
             
     if not valid_company_ids:
         print(f"No valid emails or content generated for companies: {company_ids}")
@@ -166,8 +173,7 @@ def queue_emails_api():
         
     schedule_emails(
         user.id, 
-        sender_email, 
-        sender_password,
+        bridge_url, 
         valid_company_ids,
         generated_contents,
         resume.get('file_path')

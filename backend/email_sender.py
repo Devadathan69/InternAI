@@ -1,59 +1,53 @@
-import smtplib
-from email.message import EmailMessage
-import os
-import random
+import base64
+import requests
 import threading
-from datetime import datetime
+import os
 
-def send_real_email_job(log_id, user_email, app_password, recipient_email, subject, content, resume_path):
-    print(f"[SERVICE] Starting email job for {recipient_email} (Log: {log_id})")
+def send_real_email_job(log_id, bridge_url, recipient_email, subject, content, resume_path):
+    print(f"[SERVICE] Starting Bridge job for {recipient_email} (Log: {log_id})")
     from supabase_client import supabase
     
     # Check if still pending
     log_res = supabase.table('email_logs').select('*').eq('id', log_id).execute()
     if not log_res.data or log_res.data[0]['status'] != 'pending':
-        print(f"[SERVICE] Job {log_id} is no longer pending or doesn't exist.")
         return
         
     try:
-        msg = EmailMessage()
-        msg['Subject'] = subject
-        msg['From'] = user_email
-        msg['To'] = recipient_email
-        msg.set_content(content)
+        payload = {
+            "to": recipient_email,
+            "subject": subject,
+            "body": content
+        }
         
         if resume_path and os.path.exists(resume_path):
             with open(resume_path, 'rb') as f:
-                pdf_data = f.read()
-                pdf_name = os.path.basename(resume_path)
-            msg.add_attachment(pdf_data, maintype='application', subtype='pdf', filename=pdf_name)
+                payload["attachment"] = base64.b64encode(f.read()).decode('utf-8')
+                payload["filename"] = os.path.basename(resume_path)
             
-        print(f"[SERVICE] Connecting to SMTP for {recipient_email}...")
-        server = smtplib.SMTP('smtp.gmail.com', 587)
-        server.starttls()
-        server.login(user_email, app_password)
-        server.send_message(msg)
-        server.quit()
+        print(f"[SERVICE] Sending POST to Google Bridge at {bridge_url[:30]}...")
+        response = requests.post(bridge_url, json=payload, timeout=30)
         
-        supabase.table('email_logs').update({'status': 'sent'}).eq('id', log_id).execute()
-        print(f"[EMAIL SUCCESS] Sent to {recipient_email}")
+        if response.status_code == 200:
+            supabase.table('email_logs').update({'status': 'sent'}).eq('id', log_id).execute()
+            print(f"[EMAIL SUCCESS] Sent to {recipient_email} via Bridge")
+        else:
+            raise Exception(f"Bridge returned {response.status_code}: {response.text}")
+            
     except Exception as e:
         error_msg = str(e)
-        print(f"[EMAIL ERROR] Failed for {recipient_email}: {error_msg}")
+        print(f"[EMAIL ERROR] Bridge failed for {recipient_email}: {error_msg}")
         status_update = f'failed: {error_msg}'[:200] 
         supabase.table('email_logs').update({'status': status_update}).eq('id', log_id).execute()
 
-def schedule_emails(user_id, user_email, app_password, selected_company_ids, contents, resume_path):
+def schedule_emails(user_id, bridge_url, selected_company_ids, contents, resume_path):
     from supabase_client import supabase
     
     def process_queue():
-        print(f"[SERVICE] Background Queue Processor Started for User {user_id}")
+        print(f"[SERVICE] Background Bridge Queue Started for User {user_id}")
         for cid, content in zip(selected_company_ids, contents):
             try:
                 company_res = supabase.table('companies').select('*').eq('id', cid).execute()
-                if not company_res.data:
-                    print(f"[SERVICE] Company {cid} not found.")
-                    continue
+                if not company_res.data: continue
                 company = company_res.data[0]
                 
                 log_res = supabase.table('email_logs').insert({
@@ -66,15 +60,14 @@ def schedule_emails(user_id, user_email, app_password, selected_company_ids, con
                 
                 subject = f"Internship Application - {company['name']}"
                 
-                # Immediate background task for this specific email
                 t = threading.Thread(
                     target=send_real_email_job,
-                    args=(log_id, user_email, app_password, company['email'], subject, content, resume_path)
+                    args=(log_id, bridge_url, company['email'], subject, content, resume_path)
                 )
-                t.daemon = True # Ensure thread doesn't block shutdown
+                t.daemon = True
                 t.start()
             except Exception as e:
-                print(f"[SERVICE] Queue error for company {cid}: {e}")
+                print(f"[SERVICE] Queue error: {e}")
                 
     # Start the queue processor in one background thread
     global_thread = threading.Thread(target=process_queue)

@@ -4,6 +4,7 @@ dist/
 .env.local
 .env.production
 .vercel
+.vscode/
 
 # Python
 venv/
@@ -11,6 +12,8 @@ __pycache__/
 *.pyc
 .env
 uploads/
+backend/uploads/
+backend/__pycache__/
 
 # OS
 .DS_Store

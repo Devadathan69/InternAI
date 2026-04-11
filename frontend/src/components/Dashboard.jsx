@@ -26,6 +26,7 @@ export default function Dashboard({ session }) {
   const [history, setHistory] = useState([])
   const [showHistoryModal, setShowHistoryModal] = useState(false)
   const [resumeParsed, setResumeParsed] = useState(null)
+  const [historyFilter, setHistoryFilter] = useState('all')
 
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
@@ -203,9 +204,9 @@ export default function Dashboard({ session }) {
       {message && <div style={{ padding: '1rem', background: 'rgba(16, 185, 129, 0.2)', border: '1px solid var(--success)', color: '#6ee7b7', borderRadius: '8px', marginBottom: '1rem' }}>{message}</div>}
 
       <div className="stat-container">
-        <div className="glass-card stat-box" onClick={() => setShowHistoryModal(true)} style={{ flex: 1, padding: '1.5rem', textAlign: 'center', cursor: 'pointer' }}><h3 style={{ color: 'var(--success)', fontSize: '2rem' }}>{stats.sent}</h3><p>Sent</p></div>
-        <div className="glass-card stat-box" onClick={() => setShowHistoryModal(true)} style={{ flex: 1, padding: '1.5rem', textAlign: 'center', cursor: 'pointer' }}><h3 style={{ color: 'var(--warning)', fontSize: '2rem' }}>{stats.pending}</h3><p>Pending</p></div>
-        <div className="glass-card stat-box" onClick={() => setShowHistoryModal(true)} style={{ flex: 1, padding: '1.5rem', textAlign: 'center', cursor: 'pointer' }}><h3 style={{ color: 'var(--danger)', fontSize: '2rem' }}>{stats.failed}</h3><p>Failed</p></div>
+        <div className="glass-card stat-box" onClick={() => {setHistoryFilter('sent'); setShowHistoryModal(true)}} style={{ flex: 1, padding: '1.5rem', textAlign: 'center', cursor: 'pointer' }}><h3 style={{ color: 'var(--success)', fontSize: '2rem' }}>{stats.sent}</h3><p>Sent</p></div>
+        <div className="glass-card stat-box" onClick={() => {setHistoryFilter('pending'); setShowHistoryModal(true)}} style={{ flex: 1, padding: '1.5rem', textAlign: 'center', cursor: 'pointer' }}><h3 style={{ color: 'var(--warning)', fontSize: '2rem' }}>{stats.pending}</h3><p>Pending</p></div>
+        <div className="glass-card stat-box" onClick={() => {setHistoryFilter('failed'); setShowHistoryModal(true)}} style={{ flex: 1, padding: '1.5rem', textAlign: 'center', cursor: 'pointer' }}><h3 style={{ color: 'var(--danger)', fontSize: '2rem' }}>{stats.failed}</h3><p>Failed</p></div>
       </div>
 
       <div className="dashboard-grid">
@@ -305,7 +306,15 @@ export default function Dashboard({ session }) {
         <div className="modal" style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(5px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}>
           <div className="glass-card modal-content" style={{ width: '900px', maxWidth: '100%', background: 'var(--bg-dark)', padding: '2rem', borderRadius: '16px', border: '1px solid var(--primary)', maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-              <h2>Application History</h2>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                <h2 style={{ margin: 0 }}>Application History</h2>
+                {historyFilter !== 'all' && (
+                  <span style={{ background: 'rgba(255,255,255,0.1)', padding: '0.2rem 0.6rem', borderRadius: '4px', fontSize: '0.8rem', textTransform: 'capitalize' }}>
+                    Filtering: {historyFilter}
+                    <button onClick={() => setHistoryFilter('all')} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', marginLeft: '0.5rem', cursor: 'pointer' }}>&times;</button>
+                  </span>
+                )}
+              </div>
               <button onClick={() => setShowHistoryModal(false)} style={{ background: 'transparent', border: 'none', color: 'white', fontSize: '1.5rem', cursor: 'pointer' }}>&times;</button>
             </div>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -317,7 +326,15 @@ export default function Dashboard({ session }) {
                 </tr>
               </thead>
               <tbody>
-                {history.map(log => (
+                {history
+                  .filter(log => {
+                    if (historyFilter === 'all') return true;
+                    if (historyFilter === 'sent') return log.status.startsWith('sent');
+                    if (historyFilter === 'pending') return log.status.startsWith('pending') || log.status.startsWith('generating');
+                    if (historyFilter === 'failed') return log.status.startsWith('failed');
+                    return true;
+                  })
+                  .map(log => (
                   <tr key={log.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                     <td style={{ padding: '1rem 0' }}>{log.companies?.name || 'Unknown'}</td>
                     <td>

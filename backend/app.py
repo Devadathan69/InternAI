@@ -55,7 +55,7 @@ def get_stats():
     try:
         # Simplistic counts
         sent_res = supabase.table('email_logs').select('id', count='exact').eq('user_id', user.id).eq('status', 'sent').execute()
-        pend_res = supabase.table('email_logs').select('id', count='exact').eq('user_id', user.id).eq('status', 'pending').execute()
+        pend_res = supabase.table('email_logs').select('id', count='exact').eq('user_id', user.id).in_('status', ['pending', 'generating...']).execute()
         fail_res = supabase.table('email_logs').select('id', count='exact').eq('user_id', user.id).eq('status', 'failed').execute()
         
         return jsonify({
@@ -138,48 +138,20 @@ def queue_emails_api():
         return jsonify({'success': False, 'error': 'Please upload a resume first.'}), 400
     resume = resumes.data[0]
     
-    generated_contents = []
-    valid_company_ids = []
-    
-    # Inject academic info into resume object for generator
-    resume['college'] = college
-    resume['branch'] = branch
-    resume['year'] = year
-    resume['name'] = full_name or resume.get('name')
-
-    import time
-    print(f"[SERVICE] Generating emails for {len(company_ids)} companies...")
-    for i, cid in enumerate(company_ids):
-        company_res = supabase.table('companies').select('*').eq('id', cid).execute()
-        company = company_res.data[0] if company_res.data else None
-        
-        if company and company.get('email'):
-            print(f"[SERVICE] ({i+1}/{len(company_ids)}) Generating for {company['name']}...")
-            # Generate email
-            content = generate_email_content(resume, company, dates, duration, gemini_key)
-            if not content.startswith("Error"):
-                generated_contents.append(content)
-                valid_company_ids.append(cid)
-            else:
-                print(f"[SERVICE] AI Failed for {company['name']}: {content}")
-            
-            # Rate limit protection (stagger generation)
-            if i < len(company_ids) - 1:
-                time.sleep(1.5)
-            
-    if not valid_company_ids:
-        print(f"No valid emails or content generated for companies: {company_ids}")
-        return jsonify({'success': False, 'error': 'Failed generating content or no valid emails.'}), 400
-        
+    # Pass all info to background thread to prevent Gunicorn timeout
+    from email_sender import schedule_emails
     schedule_emails(
         user.id, 
         bridge_url, 
-        valid_company_ids,
-        generated_contents,
-        resume.get('file_path')
+        company_ids,
+        resume,
+        dates,
+        duration,
+        gemini_key
     )
     
-    return jsonify({'success': True, 'message': f'Queued {len(valid_company_ids)} emails for sending.'})
+    return jsonify({'success': True, 'message': f'Queued {len(company_ids)} applications for generation and sending.'})
+
 
 @app.route('/api/preview_email', methods=['POST', 'OPTIONS'])
 def preview_email_api():

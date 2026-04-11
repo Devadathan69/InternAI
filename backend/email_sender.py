@@ -39,35 +39,60 @@ def send_real_email_job(log_id, bridge_url, recipient_email, subject, content, r
         status_update = f'failed: {error_msg}'[:200] 
         supabase.table('email_logs').update({'status': status_update}).eq('id', log_id).execute()
 
-def schedule_emails(user_id, bridge_url, selected_company_ids, contents, resume_path):
+def schedule_emails(user_id, bridge_url, company_ids, resume, dates, duration, gemini_key):
     from supabase_client import supabase
+    from ai_generator import generate_email_content
+    import time
     
     def process_queue():
-        print(f"[SERVICE] Background Bridge Queue Started for User {user_id}")
-        for cid, content in zip(selected_company_ids, contents):
+        print(f"[SERVICE] Background Generation & Queue Started for User {user_id}")
+        for i, cid in enumerate(company_ids):
             try:
                 company_res = supabase.table('companies').select('*').eq('id', cid).execute()
                 if not company_res.data: continue
                 company = company_res.data[0]
                 
+                if not company.get('email'):
+                    continue
+                
+                # Insert pending log to show something on UI
                 log_res = supabase.table('email_logs').insert({
                     'user_id': user_id,
                     'company_id': cid,
-                    'status': 'pending',
-                    'generated_content': content
+                    'status': 'generating...',
+                    'generated_content': 'AI is currently writing the email...'
                 }).execute()
                 log_id = log_res.data[0]['id']
                 
-                subject = f"Internship Application - {company['name']}"
+                print(f"[SERVICE] ({i+1}/{len(company_ids)}) Generating for {company['name']}...")
+                content = generate_email_content(resume, company, dates, duration, gemini_key)
                 
-                t = threading.Thread(
-                    target=send_real_email_job,
-                    args=(log_id, bridge_url, company['email'], subject, content, resume_path)
-                )
-                t.daemon = True
-                t.start()
+                if content.startswith("Error"):
+                    print(f"[SERVICE] AI Failed for {company['name']}: {content}")
+                    supabase.table('email_logs').update({'status': f'failed: {content}'[:200]}).eq('id', log_id).execute()
+                else:
+                    # Update log with generated content and set to pending
+                    supabase.table('email_logs').update({
+                        'status': 'pending',
+                        'generated_content': content
+                    }).eq('id', log_id).execute()
+                    
+                    subject = f"Internship Application - {company['name']}"
+                    
+                    # Spawn thread to send email
+                    t = threading.Thread(
+                        target=send_real_email_job,
+                        args=(log_id, bridge_url, company['email'], subject, content, resume.get('file_path'))
+                    )
+                    t.daemon = True
+                    t.start()
+
+                # Rate limit protection
+                if i < len(company_ids) - 1:
+                    time.sleep(1.5)
+                    
             except Exception as e:
-                print(f"[SERVICE] Queue error: {e}")
+                print(f"[SERVICE] Queue error for company {cid}: {e}")
                 
     # Start the queue processor in one background thread
     global_thread = threading.Thread(target=process_queue)

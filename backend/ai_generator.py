@@ -7,7 +7,7 @@ def generate_email_content(resume, company, dates, duration, api_key):
     try:
         genai.configure(api_key=api_key)
         # Using gemini-1.5-flash which is the stable available standard.
-        model = genai.GenerativeModel('gemini-2.5-flash')
+        model = genai.GenerativeModel('gemini-2.5-flash-lite')
         
         # Academic details from metadata
         college = resume.get('college', 'Mar Athanasius College of Engineering Kothamangalam')
